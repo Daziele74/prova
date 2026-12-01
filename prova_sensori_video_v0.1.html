@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tavola spaziale, prova sensori e video</title>
+<style>
+:root{--bg:#10151c;--card:#1a222d;--tx:#e8eef5;--mut:#94a3b3;--acc:#4da3ff;--err:#ff6b6b}
+*{box-sizing:border-box}
+body{margin:0 auto;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;padding:12px 12px 48px;max-width:720px}
+h1{font-size:20px;margin:4px 0 2px}
+h2{font-size:16px;margin:0 0 8px;color:var(--acc)}
+.ver{color:var(--mut);font-size:13px;margin-bottom:8px}
+.card{background:var(--card);border-radius:12px;padding:12px;margin:10px 0}
+button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:12px 14px;margin:4px 4px 4px 0;background:var(--acc);color:#04121f;min-height:48px}
+button.sec{background:#2b3747;color:var(--tx)}
+button.rec{background:var(--err);color:#fff}
+button:disabled{opacity:.4}
+select{font:inherit;padding:8px;border-radius:8px;background:#2b3747;color:var(--tx);border:0;margin:4px 4px 4px 0;max-width:100%}
+video{width:100%;border-radius:10px;background:#000;max-height:50vh}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-variant-numeric:tabular-nums;margin:6px 0}
+.kv b{color:var(--mut);font-weight:500}
+.big{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.msg{padding:8px 10px;border-radius:8px;margin:6px 0;font-size:14px;display:none}
+.msg.ok{background:#12372a;display:block}
+.msg.warn{background:#3d3010;display:block}
+.msg.err{background:#43191b;display:block}
+textarea{width:100%;height:170px;background:#0c1117;color:var(--tx);border:1px solid #2b3747;border-radius:8px;font:12px/1.3 ui-monospace,Menlo,monospace}
+small,.hint{color:var(--mut);font-size:13px}
+a.dl{display:inline-block;background:#2b3747;color:var(--tx);padding:12px 14px;border-radius:10px;margin:4px 4px 4px 0;text-decoration:none;font-weight:600}
+</style>
+</head>
+<body>
+<h1>Tavola spaziale: prova sensori e video</h1>
+<div class="ver">Versione <span id="ver"></span>. Nulla viene inviato in rete: video e dati restano sul telefono.</div>
+
+<div class="card">
+  <h2>1. Sensori</h2>
+  <button id="btnSens">Attiva sensori</button>
+  <div id="msgSens" class="msg"></div>
+  <div class="kv">
+    <b>Frequenza moto</b><span id="hzM">-</span>
+    <b>Frequenza orientamento</b><span id="hzO">-</span>
+    <b>Gravit&agrave; x, y, z (m/s&sup2;)</b><span id="gxyz">-</span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>2. Fotocamera</h2>
+  <div>
+    <select id="selCam"><option value="">Automatica (posteriore)</option></select>
+    <select id="selRes">
+      <option value="3840x2160">4K (3840x2160)</option>
+      <option value="1920x1080" selected>Full HD (1920x1080)</option>
+      <option value="1280x720">HD (1280x720)</option>
+    </select>
+  </div>
+  <button id="btnCam">Avvia fotocamera</button>
+  <div id="msgCam" class="msg"></div>
+  <video id="anteprima" playsinline muted autoplay></video>
+  <div class="kv">
+    <b>Ottenuto dal telefono</b><span id="camOtt">-</span>
+    <b>Fotocamera</b><span id="camLab">-</span>
+    <b>Luminosit&agrave; media</b><span id="lumi">-</span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>3. Azzera l'inclinazione</h2>
+  <p class="hint">Metti la tavola (con il telefono nel supporto) in piano, controllata con la tua bolla, e premi. Il telefono ricorda quella posizione come zero.</p>
+  <button id="btnAzz" class="sec">Azzera (tavola in piano)</button>
+  <div id="msgAzz" class="msg"></div>
+  <div class="kv">
+    <b id="lblA">Inclinazione A</b><span class="big" id="incA">-</span>
+    <b id="lblB">Inclinazione B</b><span class="big" id="incB">-</span>
+    <b>Inclinazione totale</b><span class="big" id="incT">-</span>
+  </div>
+  <p class="hint">Segni: da verificare. Abbassa il lato destro della tavola e annota quale segno compare.</p>
+</div>
+
+<div class="card">
+  <h2>4. Registra</h2>
+  <div>
+    <select id="selDur">
+      <option value="10">10 secondi</option>
+      <option value="30" selected>30 secondi</option>
+      <option value="60">60 secondi</option>
+    </select>
+    <select id="selAttesa">
+      <option value="0">Subito</option>
+      <option value="5" selected>Parti dopo 5 s</option>
+      <option value="10">Parti dopo 10 s</option>
+    </select>
+  </div>
+  <button id="btnRec" class="rec" disabled>Registra</button>
+  <div id="msgRec" class="msg"></div>
+  <div class="kv"><b>Tempo</b><span class="big" id="tempo">-</span></div>
+</div>
+
+<div class="card">
+  <h2>5. File registrati</h2>
+  <div id="msgFile" class="msg"></div>
+  <div id="filebox" style="display:none">
+    <div id="links"></div>
+    <button id="btnShV" class="sec" style="display:none">Condividi o salva video</button>
+    <button id="btnShC" class="sec" style="display:none">Condividi o salva CSV</button>
+    <div class="kv" id="riep"></div>
+    <video id="riprod" controls playsinline></video>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Diagnostica</h2>
+  <p class="hint">Dopo la prova premi e incolla il testo nella chat: mi dice cosa permette il tuo telefono.</p>
+  <button id="btnDiag" class="sec">Aggiorna e copia diagnostica</button>
+  <textarea id="diag" readonly></textarea>
+</div>
+
+<script>
+"use strict";
+const VERSIONE = "0.1.0";
+const DATA_VERSIONE = "2026-12-01";
+const R2D = 180 / Math.PI;
+const $ = id => document.getElementById(id);
+
+const S = {
+  stream: null, track: null, recorder: null, chunks: [], rec: false,
+  tStart: 0, tCall: 0, epoch0: 0, log: [], mime: "",
+  sensorsOn: false, lastG: null, tsM: [], tsO: [],
+  ref: null, azzera: null, stopTimer: null, tickTimer: null, countTimer: null,
+  urls: [], wake: null, hidden: false, files: null, lumiTimer: null
+};
+
+$("ver").textContent = VERSIONE + " (" + DATA_VERSIONE + ")";
+
+function msg(id, cls, text) {
+  const el = $(id);
+  el.className = "msg " + cls;
+  el.textContent = text;
+}
+function clearMsg(id) { $(id).className = "msg"; $(id).textContent = ""; }
+const f = (v, n) => (v === null || v === undefined || Number.isNaN(v)) ? "" : Number(v).toFixed(n);
+const pad = n => String(n).padStart(2, "0");
+
+/* ---------- matematica ---------- */
+function norm(v) {
+  const n = Math.hypot(v.x, v.y, v.z) || 1;
+  return { x: v.x / n, y: v.y / n, z: v.z / n };
+}
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+
+function etichetta(asse, inPiedi) {
+  if (!inPiedi) return "asse " + asse;
+  return asse === "z" ? "avanti-indietro" : "destra-sinistra";
+}
+
+function impostaRiferimento(m) {
+  const u = norm(m);
+  const ax = ["x", "y", "z"];
+  let vert = "x";
+  for (const k of ax) if (Math.abs(u[k]) > Math.abs(u[vert])) vert = k;
+  const altri = ax.filter(k => k !== vert);
+  let A, B;
+  if (vert === "z") { A = altri[0]; B = altri[1]; }
+  else { A = "z"; B = altri.find(k => k !== "z"); }
+  const s = Math.sign(u[vert]) || 1;
+  S.ref = {
+    u, vert, A, B, s,
+    a0: Math.atan2(u[A], s * u[vert]),
+    b0: Math.atan2(u[B], s * u[vert]),
+    inPiedi: vert !== "z", raw: m
+  };
+  $("lblA").textContent = "Inclinazione " + etichetta(A, S.ref.inPiedi);
+  $("lblB").textContent = "Inclinazione " + etichetta(B, S.ref.inPiedi);
+}
+
+function inclinazione(g) {
+  const r = S.ref, u = norm(g);
+  const d = r.s * u[r.vert];
+  const A = (Math.atan2(u[r.A], d) - r.a0) * R2D;
+  const B = (Math.atan2(u[r.B], d) - r.b0) * R2D;
+  const c = cross(u, r.u);
+  const T = Math.atan2(Math.hypot(c.x, c.y, c.z), dot(u, r.u)) * R2D;
+  return { A, B, T };
+}
+
+function hz(arr) {
+  if (arr.length < 3) return null;
+  const dt = (arr[arr.length - 1] - arr[0]) / 1000;
+  return dt > 0 ? (arr.length - 1) / dt : null;
+}
+
+/* ---------- sensori ---------- */
+async function attivaSensori() {
+  try {
+    let negato = false;
+    if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+      try { negato = (await DeviceMotionEvent.requestPermission()) !== "granted"; } catch (e) { negato = true; }
+    }
+    if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+      try { await DeviceOrientationEvent.requestPermission(); } catch (e) { /* di solito basta il primo permesso */ }
+    }
+    if (!S.sensorsOn) {
+      window.addEventListener("devicemotion", onMotion);
+      window.addEventListener("deviceorientation", onOri);
+      S.sensorsOn = true;
+    }
+    msg("msgSens", "warn", "Sensori attivati, attendo i dati...");
+    setTimeout(() => {
+      if (!S.lastG) msg("msgSens", "err", negato
+        ? "Permesso negato. Su iPhone chiudi la scheda di Safari, riaprila, ripremi il pulsante e tocca Consenti."
+        : "Nessun dato dai sensori. Controlla che l'indirizzo inizi con https e che i sensori di movimento siano consentiti nelle impostazioni del browser.");
+      else msg("msgSens", "ok", "Sensori attivi.");
+    }, 2000);
+  } catch (e) {
+    msg("msgSens", "err", "Errore sensori: " + e.message);
+  }
+}
+
+function onMotion(e) {
+  const now = performance.now();
+  const g = e.accelerationIncludingGravity;
+  if (!g || g.x === null || g.x === undefined) return;
+  S.tsM.push(now); if (S.tsM.length > 60) S.tsM.shift();
+  S.lastG = { x: g.x, y: g.y, z: g.z };
+  if (S.azzera) S.azzera.push({ x: g.x, y: g.y, z: g.z });
+  const inc = S.ref ? inclinazione(S.lastG) : null;
+  S.lastInc = inc;
+  if (S.rec) {
+    const r = e.rotationRate || {};
+    S.log.push([
+      f(now - S.tStart, 1), "M", f(g.x, 4), f(g.y, 4), f(g.z, 4),
+      f(r.alpha, 3), f(r.beta, 3), f(r.gamma, 3), "", "", "",
+      inc ? f(inc.A, 3) : "", inc ? f(inc.B, 3) : "", inc ? f(inc.T, 3) : ""
+    ].join(","));
+  }
+}
+
+function onOri(e) {
+  const now = performance.now();
+  if (e.beta === null || e.beta === undefined) return;
+  S.tsO.push(now); if (S.tsO.length > 60) S.tsO.shift();
+  if (S.rec) {
+    S.log.push([
+      f(now - S.tStart, 1), "O", "", "", "", "", "", "",
+      f(e.alpha, 3), f(e.beta, 3), f(e.gamma, 3), "", "", ""
+    ].join(","));
+  }
+}
+
+function azzeraTavola() {
+  if (!S.lastG) { msg("msgAzz", "err", "Prima attiva i sensori (punto 1)."); return; }
+  if (S.rec) return;
+  $("btnAzz").disabled = true;
+  msg("msgAzz", "warn", "Tieni la tavola ferma e in piano per 2 secondi...");
+  S.azzera = [];
+  setTimeout(() => {
+    const a = S.azzera; S.azzera = null;
+    $("btnAzz").disabled = false;
+    if (!a || a.length < 10) { msg("msgAzz", "err", "Troppo pochi dati dai sensori. Riprova."); return; }
+    const n = a.length;
+    const m = { x: 0, y: 0, z: 0 };
+    a.forEach(v => { m.x += v.x; m.y += v.y; m.z += v.z; });
+    m.x /= n; m.y /= n; m.z /= n;
+    let ss = 0;
+    a.forEach(v => { ss += (v.x - m.x) ** 2 + (v.y - m.y) ** 2 + (v.z - m.z) ** 2; });
+    const rumoreGradi = Math.sqrt(ss / n) / 9.81 * R2D;
+    impostaRiferimento(m);
+    const r = S.ref;
+    const testo = "Zero impostato (" + n + " campioni). Rumore dei sensori circa " + rumoreGradi.toFixed(2) +
+      " gradi. Asse verticale del telefono: " + r.vert + (r.inPiedi ? " (telefono in piedi)" : " (telefono piatto)") + ".";
+    msg("msgAzz", rumoreGradi > 0.3 ? "warn" : "ok", testo + (rumoreGradi > 0.3 ? " Troppo movimento: ripeti tenendo ferma la tavola." : ""));
+  }, 2000);
+}
+
+/* ---------- fotocamera ---------- */
+function fermaCamera() {
+  if (S.stream) S.stream.getTracks().forEach(t => t.stop());
+  S.stream = null; S.track = null;
+  if (S.lumiTimer) { clearInterval(S.lumiTimer); S.lumiTimer = null; }
+}
+
+async function riempiCamere(corrente) {
+  try {
+    const dev = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+    const sel = $("selCam");
+    sel.innerHTML = "";
+    const o0 = document.createElement("option");
+    o0.value = ""; o0.textContent = "Automatica (posteriore)";
+    sel.appendChild(o0);
+    dev.forEach((d, i) => {
+      const o = document.createElement("option");
+      o.value = d.deviceId; o.textContent = d.label || ("Fotocamera " + (i + 1));
+      sel.appendChild(o);
+    });
+    if (corrente) sel.value = corrente;
+  } catch (e) { /* non essenziale */ }
+}
+
+function mostraImpostazioni() {
+  const st = S.track.getSettings();
+  $("camOtt").textContent = st.width + "x" + st.height + " a " + (st.frameRate ? Math.round(st.frameRate) : "?") + " fps";
+  $("camLab").textContent = S.track.label || "-";
+}
+
+function avviaLuminosita() {
+  const c = document.createElement("canvas"); c.width = 32; c.height = 18;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  S.lumiTimer = setInterval(() => {
+    try {
+      const v = $("anteprima");
+      if (!v.videoWidth) return;
+      ctx.drawImage(v, 0, 0, 32, 18);
+      const d = ctx.getImageData(0, 0, 32, 18).data;
+      let s = 0;
+      for (let i = 0; i < d.length; i += 4) s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+      const m = s / (d.length / 4);
+      const g = m < 60 ? " (poca luce)" : (m > 200 ? " (molta luce)" : " (ok)");
+      $("lumi").textContent = m.toFixed(0) + " su 255" + g;
+    } catch (e) { /* ignora */ }
+  }, 500);
+}
+
+async function avviaCamera() {
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      msg("msgCam", "err", "Fotocamera non disponibile. Serve una pagina https."); return;
+    }
+    fermaCamera();
+    const [w, h] = $("selRes").value.split("x").map(Number);
+    const vid = { width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: 30 } };
+    const dev = $("selCam").value;
+    if (dev) vid.deviceId = { exact: dev }; else vid.facingMode = { ideal: "environment" };
+    S.stream = await navigator.mediaDevices.getUserMedia({ video: vid, audio: false });
+    S.track = S.stream.getVideoTracks()[0];
+    const v = $("anteprima");
+    v.srcObject = S.stream;
+    try { await v.play(); } catch (e) { /* autoplay */ }
+    await riempiCamere(S.track.getSettings().deviceId);
+    mostraImpostazioni();
+    $("btnRec").disabled = false;
+    avviaLuminosita();
+    msg("msgCam", "ok", "Fotocamera attiva. Controlla che il volto sia inquadrato.");
+  } catch (e) {
+    msg("msgCam", "err", "Errore fotocamera: " + e.name + ". " + e.message);
+  }
+}
+
+/* ---------- registrazione ---------- */
+function scegliMime() {
+  if (typeof MediaRecorder === "undefined") return null;
+  const c = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+  for (const t of c) if (MediaRecorder.isTypeSupported(t)) return t;
+  return "";
+}
+
+async function bloccaSchermo() {
+  try { if ("wakeLock" in navigator) S.wake = await navigator.wakeLock.request("screen"); } catch (e) { /* ignora */ }
+}
+function sbloccaSchermo() {
+  try { if (S.wake) { S.wake.release(); S.wake = null; } } catch (e) { /* ignora */ }
+}
+
+function premiRegistra() {
+  if (S.rec) { fermaRec(); return; }
+  if (S.countTimer) { clearInterval(S.countTimer); S.countTimer = null; $("btnRec").textContent = "Registra"; clearMsg("msgRec"); $("tempo").textContent = "-"; return; }
+  if (!S.stream) return;
+  const attesa = +$("selAttesa").value;
+  if (attesa <= 0) { avviaRec(); return; }
+  let resto = attesa;
+  $("btnRec").textContent = "Annulla";
+  $("tempo").textContent = "Parto tra " + resto + " s";
+  S.countTimer = setInterval(() => {
+    resto--;
+    if (resto <= 0) { clearInterval(S.countTimer); S.countTimer = null; avviaRec(); }
+    else $("tempo").textContent = "Parto tra " + resto + " s";
+  }, 1000);
+}
+
+function avviaRec() {
+  const mime = scegliMime();
+  if (mime === null) { msg("msgRec", "err", "Questo browser non supporta la registrazione video."); $("btnRec").textContent = "Registra"; return; }
+  S.chunks = []; S.log = []; S.mime = mime; S.hidden = false;
+  const w = S.track.getSettings().width || 1920;
+  const bps = w >= 3000 ? 25e6 : (w >= 1900 ? 12e6 : 6e6);
+  const opts = { videoBitsPerSecond: bps };
+  if (mime) opts.mimeType = mime;
+  let rec;
+  try { rec = new MediaRecorder(S.stream, opts); }
+  catch (e) { msg("msgRec", "err", "Impossibile avviare la registrazione: " + e.message); $("btnRec").textContent = "Registra"; return; }
+  S.recorder = rec;
+  rec.ondataavailable = e => { if (e.data && e.data.size) S.chunks.push(e.data); };
+  rec.onstart = () => {
+    S.tStart = performance.now(); S.epoch0 = Date.now(); S.rec = true;
+    $("btnRec").textContent = "Stop";
+    $("btnAzz").disabled = true;
+    const avv = [];
+    if (!S.lastG) avv.push("sensori non attivi: registro solo il video");
+    else if (!S.ref) avv.push("inclinazione non azzerata: salvo i dati grezzi");
+    msg("msgRec", avv.length ? "warn" : "ok", "Registrazione in corso" + (avv.length ? " (" + avv.join("; ") + ")" : "") + ". Non cambiare scheda e non spegnere lo schermo.");
+    bloccaSchermo();
+    const dur = +$("selDur").value;
+    S.stopTimer = setTimeout(fermaRec, dur * 1000);
+    S.tickTimer = setInterval(() => {
+      $("tempo").textContent = ((performance.now() - S.tStart) / 1000).toFixed(1) + " / " + dur + " s";
+    }, 200);
+  };
+  rec.onstop = () => {
+    S.rec = false;
+    clearTimeout(S.stopTimer); clearInterval(S.tickTimer);
+    sbloccaSchermo();
+    $("btnRec").textContent = "Registra";
+    $("btnAzz").disabled = false;
+    $("tempo").textContent = "-";
+    clearMsg("msgRec");
+    finalizza();
+  };
+  rec.onerror = e => msg("msgRec", "err", "Errore di registrazione: " + (e.error ? e.error.message : "sconosciuto"));
+  S.tCall = performance.now();
+  rec.start(1000);
+}
+
+function fermaRec() {
+  if (S.recorder && S.recorder.state !== "inactive") S.recorder.stop();
+}
+
+document.addEventListener("visibilitychange", () => { if (document.hidden && S.rec) S.hidden = true; });
+
+/* ---------- salvataggio ---------- */
+function intestazioneCSV(tStopMs) {
+  const st = S.track ? S.track.getSettings() : {};
+  const r = S.ref;
+  const [wR, hR] = $("selRes").value.split("x");
+  const righe = [
+    ["tipo_file", "TAVOLA SPAZIALE registratore"],
+    ["versione", VERSIONE],
+    ["data_versione", DATA_VERSIONE],
+    ["data_iso_inizio", new Date(S.epoch0).toISOString()],
+    ["epoch_t0_ms", S.epoch0],
+    ["ritardo_start_ms", f(S.tStart - S.tCall, 1)],
+    ["durata_registrata_ms", f(tStopMs, 0)],
+    ["user_agent", navigator.userAgent.replace(/,/g, ";")],
+    ["mime", (S.recorder && S.recorder.mimeType) || S.mime],
+    ["video_richiesto", wR + "x" + hR],
+    ["video_ottenuto", (st.width || "?") + "x" + (st.height || "?") + "@" + (st.frameRate ? Math.round(st.frameRate) : "?")],
+    ["fotocamera", (S.track ? S.track.label : "").replace(/,/g, ";")],
+    ["riferimento_gravita_xyz", r ? [f(r.raw.x, 4), f(r.raw.y, 4), f(r.raw.z, 4)].join(" ") : "non azzerato"],
+    ["asse_verticale", r ? r.vert : ""],
+    ["asse_A", r ? r.A + " (" + etichetta(r.A, r.inPiedi) + ")" : ""],
+    ["asse_B", r ? r.B + " (" + etichetta(r.B, r.inPiedi) + ")" : ""],
+    ["pagina_in_background", S.hidden ? "SI, dati incompleti" : "no"],
+    ["nota", "t_ms = millisecondi dall'evento start del registratore; inclinazioni in gradi rispetto allo zero"]
+  ];
+  return righe.map(x => "# " + x[0] + "," + x[1]).join("\n");
+}
+
+function finalizza() {
+  const tStop = performance.now() - S.tStart;
+  const tipo = (S.recorder && S.recorder.mimeType) || S.mime || "video/webm";
+  const ext = tipo.indexOf("mp4") >= 0 ? "mp4" : "webm";
+  const d = new Date(S.epoch0);
+  const base = "prova_" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "_" + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+  const blobV = new Blob(S.chunks, { type: tipo });
+  const colonne = "t_ms,tipo,ax,ay,az,rot_alpha,rot_beta,rot_gamma,ori_alpha,ori_beta,ori_gamma,inclA_deg,inclB_deg,incl_tot_deg";
+  const csv = intestazioneCSV(tStop) + "\n" + colonne + "\n" + S.log.join("\n") + "\n";
+  const blobC = new Blob([csv], { type: "text/csv" });
+  S.urls.forEach(u => URL.revokeObjectURL(u)); S.urls = [];
+  const uV = URL.createObjectURL(blobV), uC = URL.createObjectURL(blobC);
+  S.urls.push(uV, uC);
+  const nomeV = base + "." + ext, nomeC = base + "_sensori.csv";
+  S.files = { v: new File([blobV], nomeV, { type: tipo }), c: new File([blobC], nomeC, { type: "text/csv" }) };
+
+  $("links").innerHTML = "";
+  [[uV, nomeV, "Scarica video"], [uC, nomeC, "Scarica CSV"]].forEach(x => {
+    const a = document.createElement("a");
+    a.className = "dl"; a.href = x[0]; a.download = x[1]; a.textContent = x[2] + " (" + x[1] + ")";
+    $("links").appendChild(a);
+  });
+  const canShare = fl => navigator.canShare && navigator.canShare({ files: [fl] });
+  $("btnShV").style.display = canShare(S.files.v) ? "inline-block" : "none";
+  $("btnShC").style.display = canShare(S.files.c) ? "inline-block" : "none";
+
+  const M = [], O = [];
+  S.log.forEach(r => { const p = r.split(","); (p[1] === "M" ? M : O).push(parseFloat(p[0])); });
+  let gapMax = 0;
+  for (let i = 1; i < M.length; i++) gapMax = Math.max(gapMax, M[i] - M[i - 1]);
+  const hzMed = M.length > 2 ? (M.length - 1) / ((M[M.length - 1] - M[0]) / 1000) : null;
+  $("riep").innerHTML = "";
+  const kv = (k, v) => { const b = document.createElement("b"); b.textContent = k; const s = document.createElement("span"); s.textContent = v; $("riep").appendChild(b); $("riep").appendChild(s); };
+  kv("Durata registrata", (tStop / 1000).toFixed(1) + " s");
+  kv("Dimensione video", (blobV.size / 1048576).toFixed(1) + " MB (" + tipo + ")");
+  kv("Righe moto / orientamento", M.length + " / " + O.length);
+  kv("Frequenza media moto", hzMed ? hzMed.toFixed(1) + " Hz" : "-");
+  kv("Pausa massima tra campioni", gapMax ? gapMax.toFixed(0) + " ms" : "-");
+  kv("Durata letta dal file", "calcolo...");
+  kv("Ritardo avvio registratore", (S.tStart - S.tCall).toFixed(0) + " ms");
+
+  const rp = $("riprod");
+  rp.src = uV;
+  rp.onloadedmetadata = () => {
+    const spans = $("riep").querySelectorAll("span");
+    const slot = spans[5];
+    if (rp.duration === Infinity) {
+      slot.textContent = "non indicata nel file (tipico dei video webm di Chrome)";
+      rp.currentTime = 1e101;
+      rp.ontimeupdate = () => { rp.ontimeupdate = null; slot.textContent = "ricavata: " + rp.duration.toFixed(1) + " s (il file non la dichiara)"; rp.currentTime = 0; };
+    } else {
+      slot.textContent = rp.duration.toFixed(1) + " s";
+    }
+  };
+  $("filebox").style.display = "block";
+  let testo = "Registrazione finita. Salva subito i due file.";
+  let cls = "ok";
+  if (S.hidden) { testo += " Attenzione: la pagina e andata in background durante la prova, i dati possono essere incompleti."; cls = "warn"; }
+  if (!M.length) { testo += " Nessun dato dei sensori nel CSV."; cls = "warn"; }
+  msg("msgFile", cls, testo);
+}
+
+async function condividi(fl) {
+  try { await navigator.share({ files: [fl] }); }
+  catch (e) { if (e.name !== "AbortError") msg("msgFile", "warn", "Condivisione non riuscita: usa i pulsanti Scarica."); }
+}
+
+/* ---------- diagnostica ---------- */
+function raccogliDiag() {
+  const mimeProve = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+  const d = {
+    versione: VERSIONE,
+    data: new Date().toISOString(),
+    https: window.isSecureContext,
+    userAgent: navigator.userAgent,
+    piattaforma: navigator.platform,
+    schermo: screen.width + "x" + screen.height + " dpr " + window.devicePixelRatio,
+    getUserMedia: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+    MediaRecorder: typeof MediaRecorder !== "undefined",
+    mimeSupportati: typeof MediaRecorder !== "undefined" ? mimeProve.filter(t => MediaRecorder.isTypeSupported(t)) : [],
+    permessoSensoriNecessario: typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function",
+    sensoriAttivi: S.sensorsOn,
+    hzMoto: hz(S.tsM) ? +hz(S.tsM).toFixed(1) : null,
+    hzOrientamento: hz(S.tsO) ? +hz(S.tsO).toFixed(1) : null,
+    gravitaUltima: S.lastG,
+    riferimento: S.ref ? { verticale: S.ref.vert, A: S.ref.A, B: S.ref.B, inPiedi: S.ref.inPiedi } : null,
+    wakeLock: "wakeLock" in navigator,
+    share: !!navigator.share
+  };
+  if (S.track) {
+    d.camera = { etichetta: S.track.label, impostazioni: S.track.getSettings() };
+    try { d.camera.capacita = S.track.getCapabilities ? S.track.getCapabilities() : null; } catch (e) { d.camera.capacita = "errore"; }
+  }
+  return JSON.stringify(d, null, 2);
+}
+
+async function copiaDiag() {
+  const t = raccogliDiag();
+  const ta = $("diag");
+  ta.value = t;
+  try { await navigator.clipboard.writeText(t); }
+  catch (e) { ta.select(); try { document.execCommand("copy"); } catch (e2) { /* manuale */ } }
+}
+
+/* ---------- interfaccia ---------- */
+setInterval(() => {
+  const m = hz(S.tsM), o = hz(S.tsO);
+  $("hzM").textContent = m ? m.toFixed(0) + " Hz" : "-";
+  $("hzO").textContent = o ? o.toFixed(0) + " Hz" : "-";
+  if (S.lastG) $("gxyz").textContent = S.lastG.x.toFixed(2) + ", " + S.lastG.y.toFixed(2) + ", " + S.lastG.z.toFixed(2);
+  if (S.ref && S.lastInc) {
+    $("incA").textContent = S.lastInc.A.toFixed(2) + "°";
+    $("incB").textContent = S.lastInc.B.toFixed(2) + "°";
+    $("incT").textContent = S.lastInc.T.toFixed(2) + "°";
+  }
+}, 250);
+
+$("btnSens").addEventListener("click", attivaSensori);
+$("btnCam").addEventListener("click", avviaCamera);
+$("btnAzz").addEventListener("click", azzeraTavola);
+$("btnRec").addEventListener("click", premiRegistra);
+$("btnDiag").addEventListener("click", copiaDiag);
+$("btnShV").addEventListener("click", () => condividi(S.files.v));
+$("btnShC").addEventListener("click", () => condividi(S.files.c));
+$("diag").value = raccogliDiag();
+</script>
+</body>
+</html>
